@@ -46,7 +46,7 @@ export async function loadAtsDatabase(): Promise<AtsDatabase> {
       rows.push(...(data || []));
       if (!data || data.length < pageSize) break;
     }
-    if (rows.length && rows.every(row => row.id_lama != null && /^\\d+$/.test(String(row.id_lama)))) {
+    if (rows.length && rows.every(row => row.id_lama != null && /^\d+$/.test(String(row.id_lama)))) {
       rows.sort((a, b) => Number(a.id_lama) - Number(b.id_lama));
     }
     result[table] = rows;

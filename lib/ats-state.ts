@@ -14,9 +14,20 @@ export function buildAtsState(d: AtsDatabase) {
   const anakById = new Map(d.uang_makan_anak.map(r => [r.id, r]));
 
   const lapakBayar = new Map<string, number>();
+  const targetPerBayar = new Map<string, number[]>();
   for (const row of d.pembayaran_rincian) {
     if (!pembayaranById.has(row.pembayaran_id)) continue;
-    if (row.jenis_transaksi === 'L') lapakBayar.set(row.transaksi_id, n(row.jumlah));
+    if (row.jenis_transaksi === 'L') {
+      lapakBayar.set(row.transaksi_id, n(row.jumlah));
+      continue;
+    }
+    const ref = row.jenis_transaksi === 'D'
+      ? diluarById.get(row.transaksi_id)
+      : trxById.get(row.transaksi_id);
+    if (!ref) continue;
+    const key = String(row.pembayaran_id);
+    if (!targetPerBayar.has(key)) targetPerBayar.set(key, []);
+    targetPerBayar.get(key)!.push(oldId(ref));
   }
 
   const allDays = [
@@ -51,10 +62,10 @@ export function buildAtsState(d: AtsDatabase) {
     pembayaran: d.pembayaran.filter(r => r.kind !== 'L').map(r => {
       const lunas = r.niat === 'Lunas';
       const targetTable = r.kind === 'D' ? diluarById : trxById;
-      const targetIds = lunas ? (r.target_ids || []).map((id: string) => {
+      const targetIds = lunas ? (targetPerBayar.get(String(r.id)) || (r.target_ids || []).map((id: string) => {
         const row = targetTable.get(id);
         return row ? Number(row.id_lama) : null;
-      }).filter((id: number | null) => id !== null) : [];
+      }).filter((id: number | null) => id !== null)) : [];
       return {
         id: oldId(r), kind: r.kind, nama: r.nama, tgl: r.tgl, jumlah: n(r.jumlah),
         metode: r.metode, jenis: lunas ? 'Lunas' : 'TU', niat: lunas ? 'Lunas' : 'TU',

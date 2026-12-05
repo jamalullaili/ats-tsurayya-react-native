@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
+import { getAtsSession, signInAts, signOutAts, loadAtsDatabase } from '../../lib/ats-cloud';
+import { buildAtsState } from '../../lib/ats-state';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  SafeAreaView, Image,
+  SafeAreaView, Image, TextInput, ActivityIndicator,
 } from 'react-native';
 
 
@@ -77,6 +79,71 @@ export default function DashboardScreen() {
     weekday: 'long', day: 'numeric',
     month: 'long', year: 'numeric',
   });
+
+  const [cloudEmail, setCloudEmail] = useState('');
+  const [cloudPassword, setCloudPassword] = useState('');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudMessage, setCloudMessage] = useState('Belum tersambung');
+  const [cloudUser, setCloudUser] = useState<string | null>(null);
+  const [cloudCounts, setCloudCounts] = useState<{ pengirim: number; barang: number; trx: number; diluar: number } | null>(null);
+
+  const readCloud = async () => {
+    setCloudBusy(true);
+    try {
+      const session = await getAtsSession();
+      if (!session) {
+        setCloudUser(null);
+        setCloudMessage('Silakan masuk untuk memuat data Supabase.');
+        return;
+      }
+      const db = await loadAtsDatabase();
+      const state = buildAtsState(db);
+      setCloudUser(session.user.email || 'Akun tersambung');
+      setCloudCounts({
+        pengirim: state.pengirim.length,
+        barang: state.barang.length,
+        trx: state.trx.length,
+        diluar: state.diluar.length,
+      });
+      setCloudMessage('Data berhasil dibaca. Mode aman: belum ada perubahan yang dikirim ke cloud.');
+    } catch (e: any) {
+      setCloudMessage(e?.message || 'Gagal menghubungkan Supabase.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  useEffect(() => { readCloud(); }, []);
+
+  const loginCloud = async () => {
+    if (!cloudEmail.trim() || !cloudPassword) {
+      setCloudMessage('Masukkan email dan kata sandi Supabase.');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      await signInAts(cloudEmail, cloudPassword);
+      setCloudPassword('');
+      await readCloud();
+    } catch (e: any) {
+      setCloudMessage(e?.message || 'Login gagal.');
+      setCloudBusy(false);
+    }
+  };
+
+  const logoutCloud = async () => {
+    setCloudBusy(true);
+    try {
+      await signOutAts();
+      setCloudUser(null);
+      setCloudCounts(null);
+      setCloudMessage('Berhasil keluar dari akun.');
+    } catch (e: any) {
+      setCloudMessage(e?.message || 'Gagal keluar.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
 
   const menus = [
     { iconSet: 'remix', icon: 'shopping-cart-2-fill', title: 'Penjualan', desc: 'Catatan transaksi' },
@@ -233,6 +300,36 @@ export default function DashboardScreen() {
           <Text style={s.storageNote}>
             Supabase dan pencadangan akan dihubungkan pada tahap berikutnya.
           </Text>
+        </View>
+
+        {/* SUPABASE */}
+        <View style={s.card}>
+          <View style={s.storageRow}>
+            <View style={[s.cloudStatusDot, { backgroundColor: cloudUser ? '#10b981' : '#f59e0b' }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.sectionTitle}>Supabase Cloud</Text>
+              <Text style={s.muted}>{cloudUser || 'Belum login'}</Text>
+            </View>
+            <Pressable onPress={readCloud} disabled={cloudBusy}>
+              <Text style={s.linkText}>Muat ulang</Text>
+            </Pressable>
+          </View>
+          {!cloudUser ? (
+            <>
+              <TextInput value={cloudEmail} onChangeText={setCloudEmail} placeholder="Email akun Supabase" autoCapitalize="none" keyboardType="email-address" style={s.cloudInput} />
+              <TextInput value={cloudPassword} onChangeText={setCloudPassword} placeholder="Kata sandi" secureTextEntry style={s.cloudInput} />
+              <Pressable style={s.cloudButton} onPress={loginCloud} disabled={cloudBusy}>
+                {cloudBusy ? <ActivityIndicator color="#fff" /> : <Text style={s.cloudButtonText}>Masuk dan baca data</Text>}
+              </Pressable>
+            </>
+          ) : (
+            <>
+              {cloudCounts && <Text style={s.cloudCounts}>Pengirim {cloudCounts.pengirim}  ·  Barang {cloudCounts.barang}  ·  Transaksi {cloudCounts.trx}  ·  Diluar {cloudCounts.diluar}</Text>}
+              <Pressable style={s.cloudLogout} onPress={logoutCloud} disabled={cloudBusy}><Text style={s.cloudLogoutText}>Keluar</Text></Pressable>
+            </>
+          )}
+          <Text style={s.storageNote}>{cloudBusy ? 'Menghubungkan…' : cloudMessage}</Text>
+          <Text style={s.hint}>Tahap ini hanya membaca data. Belum ada fungsi tambah, edit, hapus, atau sinkronisasi balik.</Text>
         </View>
 
         {/* MENU */}
@@ -421,6 +518,13 @@ const s = StyleSheet.create({
     textAlignVertical: 'center', fontSize: 22,
   },
   chevron: { color: '#64748b', fontSize: 25 },
+  cloudStatusDot: { width: 10, height: 10, borderRadius: 8, marginRight: 2 },
+  cloudInput: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbe3ee', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, marginTop: 10, color: NAVY, fontSize: 13 },
+  cloudButton: { backgroundColor: NAVY, borderRadius: 12, padding: 13, alignItems: 'center', marginTop: 10 },
+  cloudButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  cloudCounts: { color: NAVY, fontSize: 11, fontWeight: '700', marginTop: 12, lineHeight: 18 },
+  cloudLogout: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fee2e2', marginTop: 10 },
+  cloudLogoutText: { color: '#991b1b', fontWeight: '700', fontSize: 11 },
   storageNote: {
     color: '#64748b', fontSize: 10,
     lineHeight: 15, marginTop: 11,

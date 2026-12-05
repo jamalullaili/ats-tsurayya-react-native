@@ -170,15 +170,15 @@ export function allocateAts(
       cycles.forEach(cycle => { if (affected.has(cycle.no)) cycle.hasTU = false; });
     }
     if (active && pool.every(t => t.lunas)) {
-      const remainingIds = active.trxIds.filter(id => !list.find(t => String(t.id) === String(id))?.lunas);
+      const remainingIds: Array<number | string> = active.trxIds.filter((id: number | string) => !list.find(t => String(t.id) === String(id))?.lunas);
       if (remainingIds.length) {
-        const next = { no: cycles.length + 1, trxIds: remainingIds, hasTU: false, tuMetode: 'Cash' };
+        const next: AllocationResult['cycles'][number] = { no: cycles.length + 1, trxIds: remainingIds, hasTU: false, tuMetode: 'Cash' };
         cycles.push(next);
         remainingIds.forEach(id => {
           const transaction = list.find(t => String(t.id) === String(id));
           if (transaction) { transaction.siklusNo = next.no; transaction.baruSiklus = true; }
         });
-        active.trxIds = active.trxIds.filter(id => !remainingIds.includes(id));
+        active.trxIds = active.trxIds.filter((id: number | string) => !remainingIds.includes(id));
         active = next;
       } else active = null;
     }

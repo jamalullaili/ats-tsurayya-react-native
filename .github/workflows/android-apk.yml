@@ -5,7 +5,7 @@ on:
       - build/ats-tsurayya-native
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: write
 jobs:
   build-apk:
@@ -29,10 +29,19 @@ jobs:
       - name: Build installable debug APK
         working-directory: android
         run: ./gradlew assembleDebug
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ATS-TSURAYYA-Android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-debug-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" android/app/build/outputs/apk/debug/app-debug.apk \
+            --title "ATS-TSURAYYA Android APK ${GITHUB_RUN_NUMBER}" \
+            --notes "Debug APK hasil build otomatis dari branch build/ats-tsurayya-native. Unduh file .apk langsung untuk instalasi Android." \
+            --prerelease

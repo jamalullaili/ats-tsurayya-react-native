@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { getAtsSession, signInAts, signOutAts, loadAtsDatabase } from '../../lib/ats-cloud';
 import { buildAtsState } from '../../lib/ats-state';
@@ -46,6 +47,7 @@ function MenuIcon({ name }: { name: string }) {
 }
 
 export default function DashboardScreen() {
+  const router = useRouter();
   const today = new Date();
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(
@@ -280,8 +282,7 @@ export default function DashboardScreen() {
           </View>
 
           <Text style={s.hint}>
-            Pilih tanggal untuk membuka catatan. Titik hijau akan
-            menandai tanggal yang memiliki transaksi.
+            Pilih tanggal, lalu buka catatan penjualan untuk melihat transaksi pada hari tersebut.
           </Text>
         </View>
 
@@ -298,7 +299,7 @@ export default function DashboardScreen() {
             <Text style={s.chevron}>›</Text>
           </View>
           <Text style={s.storageNote}>
-            Supabase dan pencadangan akan dihubungkan pada tahap berikutnya.
+            Data cloud dibaca dari Supabase. Perubahan transaksi belum diaktifkan.
           </Text>
         </View>
 
@@ -339,6 +340,7 @@ export default function DashboardScreen() {
             {menus.map(item => (
               <Pressable
                 key={item.title}
+                onPress={() => { if (item.title === 'Penjualan') router.push({ pathname: '/penjualan', params: { date: selected.toLocaleDateString('sv-SE') } }); }}
                 style={({ pressed }) => [
                   s.menuItem, pressed && { opacity: 0.7 },
                 ]}

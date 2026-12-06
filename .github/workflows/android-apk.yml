@@ -29,6 +29,10 @@ jobs:
       - name: Build installable debug APK
         working-directory: android
         run: ./gradlew assembleDebug
+      - name: Inspect packaged Android permissions
+        run: |
+          echo '--- Merged Android manifest permissions ---'
+          grep -oE 'android.permission.[A-Z_]+' android/app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml | sort -u || true
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

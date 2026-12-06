@@ -32,7 +32,12 @@ jobs:
       - name: Inspect packaged Android permissions
         run: |
           echo '--- Merged Android manifest permissions ---'
-          grep -oE 'android.permission.[A-Z_]+' android/app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml | sort -u || true
+          MANIFEST="android/app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml"
+          grep -oE 'android.permission.[A-Z_]+' "$MANIFEST" | sort -u || true
+          if grep -Eq 'android.permission.(ACCESS_LOCAL_NETWORK|NEARBY_WIFI_DEVICES|BLUETOOTH|BLUETOOTH_ADMIN|BLUETOOTH_SCAN|BLUETOOTH_CONNECT|BLUETOOTH_ADVERTISE|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)' "$MANIFEST"; then
+            echo "::error::Unexpected nearby-device/local-network permission remains in APK manifest."
+            exit 1
+          fi
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

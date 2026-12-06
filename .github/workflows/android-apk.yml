@@ -26,11 +26,9 @@ jobs:
         run: npm install
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
-      - name: Limit APK to modern Android phone architecture
-        run: echo 'reactNativeArchitectures=arm64-v8a' >> android/gradle.properties
       - name: Build installable debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a
       - name: Inspect packaged Android permissions
         run: |
           echo '--- Merged Android manifest permissions ---'
